@@ -18,7 +18,7 @@ namespace BusSimulator.Simulation
         public int GeneratedPassengers { get; private set; } // общее кол-во созданных пассажиров
         public int MaxNewPassengers { get; set; } // максимум новых пассажиров на одной остановке за минуту
 
-        public BusSimulation() // конструктор симуляции, создание начального состояния
+        public BusSimulation()
         {
             Stops = new List<BusStop> // создаем список остановок в порядке следования
             {
@@ -44,7 +44,7 @@ namespace BusSimulator.Simulation
             return bus; // возвращаем созданный автобус
         }
 
-        public void Tick() // моделирование одной условной минуты работы маршрута
+        public void Tick() // моделирование одной минуты работы маршрута
         {
             Minute++; // увеличиваем время моделирования на минуту
             for (int i = 0; i < Stops.Count; i++) // перебираем все остановки

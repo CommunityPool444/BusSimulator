@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using BusSimulator.Models;
+using BusSimulator.Api;
 using BusSimulator.Simulation;
 
 namespace BusSimulator
@@ -13,6 +14,9 @@ namespace BusSimulator
     public partial class MainWindow : Window
     {
         private BusSimulation simulation;
+        private LocalRestApi api;
+        private ControlWindow controlWindow;
+        private bool closing;
         private bool isRunning;
         private TimeSpan? lastRenderingTime;
         private double lastFrameSeconds;
@@ -28,6 +32,7 @@ namespace BusSimulator
         {
             InitializeComponent();
             ResetSimulation();
+            Loaded += (sender, args) => ShowControlWindow();
         }
 
         private void ResetSimulation()
@@ -47,17 +52,41 @@ namespace BusSimulator
             int passengers;
             if (!int.TryParse(PassengersBox.Text, out passengers) || passengers < 0 || passengers > 10)
             {
-                MessageBox.Show("Количество новых пассажиров: целое число от 0 до 10.",
-                    "Проверьте параметры", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
             simulation.MaxNewPassengers = passengers;
             return true;
         }
 
-        private void Start_Click(object sender, RoutedEventArgs e)
+        // Обработчик REST-команд. Выполняется в UI-потоке через Dispatcher.
+        private ApiResponse ExecuteCommand(string path)
         {
-            if (isRunning || !ApplySettings()) return;
+            if (closing) return new ApiResponse(503, false, "Приложение закрывается.");
+
+            switch (path)
+            {
+                case "/api/simulation/start":
+                    if (!isRunning)
+                    {
+                        if (!ApplySettings())
+                            return new ApiResponse(400, false, "Количество новых пассажиров: целое число от 0 до 10.");
+                        StartSimulation();
+                    }
+                    break;
+                case "/api/simulation/pause":
+                    PauseSimulation();
+                    break;
+                case "/api/simulation/reset":
+                    ResetSimulation();
+                    return new ApiResponse(200, false, "Моделирование сброшено.");
+                default:
+                    return new ApiResponse(404, isRunning, "Команда не найдена.");
+            }
+            return new ApiResponse(200, isRunning, isRunning ? "Моделирование запущено." : "Моделирование на паузе.");
+        }
+
+        private void StartSimulation()
+        {
             isRunning = true;
             lastFrameSeconds = 0;
             lastRenderingTime = null;
@@ -66,16 +95,46 @@ namespace BusSimulator
             Refresh();
         }
 
-        private void Pause_Click(object sender, RoutedEventArgs e)
+        private void PauseSimulation()
         {
             if (isRunning) AdvanceFrame();
             StopRendering();
             Refresh();
         }
 
-        private void Reset_Click(object sender, RoutedEventArgs e)
+        private void OpenControl_Click(object sender, RoutedEventArgs e)
         {
-            ResetSimulation();
+            ShowControlWindow();
+        }
+
+        private void ShowControlWindow()
+        {
+            if (closing) return;
+            if (controlWindow != null)
+            {
+                if (controlWindow.WindowState == WindowState.Minimized)
+                    controlWindow.WindowState = WindowState.Normal;
+                controlWindow.Activate();
+                return;
+            }
+
+            try
+            {
+                if (api == null)
+                    api = new LocalRestApi(Dispatcher, ExecuteCommand);
+                controlWindow = new ControlWindow(api.BaseAddress, isRunning) { Owner = this };
+                controlWindow.Closed += (sender, args) => controlWindow = null;
+                controlWindow.Left = Math.Max(SystemParameters.WorkArea.Left,
+                    Math.Min(Left + ActualWidth + 8, SystemParameters.WorkArea.Right - controlWindow.Width));
+                controlWindow.Top = Math.Max(SystemParameters.WorkArea.Top,
+                    Math.Min(Top + 40, SystemParameters.WorkArea.Bottom - controlWindow.Height));
+                controlWindow.Show();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось открыть REST API: " + ex.Message,
+                    "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void AddBus_Click(object sender, RoutedEventArgs e)
@@ -158,8 +217,7 @@ namespace BusSimulator
                 if (!BusBox.Items.Contains(bus)) BusBox.Items.Add(bus);
             if (BusBox.SelectedIndex < 0 && BusBox.Items.Count > 0) BusBox.SelectedIndex = 0;
 
-            StartButton.IsEnabled = !isRunning;
-            PauseButton.IsEnabled = isRunning;
+            if (controlWindow != null) controlWindow.SetRunning(isRunning);
             PassengersBox.IsEnabled = !isRunning;
             AddButton.IsEnabled = simulation.Buses.Count < BusSimulation.MaxBuses;
             int time = 8 * 60 + simulation.Minute;
@@ -206,8 +264,16 @@ namespace BusSimulator
             backwardLabels.Clear();
             totalLabels.Clear();
             DrawRectangle(30, 78, 840, 68, Brushes.LightGray);
-            Line line = new Line { X1 = 30, X2 = 870, Y1 = 112, Y2 = 112,
-                Stroke = Brushes.White, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 5, 4 } };
+            Line line = new Line
+            {
+                X1 = 30,
+                X2 = 870,
+                Y1 = 112,
+                Y2 = 112,
+                Stroke = Brushes.White,
+                StrokeThickness = 2,
+                StrokeDashArray = new DoubleCollection { 5, 4 }
+            };
             RouteCanvas.Children.Add(line);
             for (int i = 0; i < simulation.Stops.Count; i++)
             {
@@ -243,10 +309,20 @@ namespace BusSimulator
                 Border body;
                 if (!busVisuals.TryGetValue(bus, out body))
                 {
-                    body = new Border { Width = 34, Height = 24, BorderBrush = Brushes.Black,
-                        Child = new TextBlock { Text = "№" + bus.Id, Foreground = Brushes.White,
+                    body = new Border
+                    {
+                        Width = 34,
+                        Height = 24,
+                        BorderBrush = Brushes.Black,
+                        Child = new TextBlock
+                        {
+                            Text = "№" + bus.Id,
+                            Foreground = Brushes.White,
                             HorizontalAlignment = HorizontalAlignment.Center,
-                            VerticalAlignment = VerticalAlignment.Center, FontSize = 12 } };
+                            VerticalAlignment = VerticalAlignment.Center,
+                            FontSize = 12
+                        }
+                    };
                     // Базовое положение неизменно: двигаем только RenderTransform.
                     // Это не запускает Measure/Arrange у Canvas на каждом кадре.
                     Canvas.SetLeft(body, 0);
@@ -308,12 +384,27 @@ namespace BusSimulator
 
         private TextBlock AddText(string text, double x, double y, double width, double size, Brush color)
         {
-            TextBlock block = new TextBlock { Text = text, Width = width, FontSize = size,
-                Foreground = color, TextAlignment = TextAlignment.Center };
+            TextBlock block = new TextBlock
+            {
+                Text = text,
+                Width = width,
+                FontSize = size,
+                Foreground = color,
+                TextAlignment = TextAlignment.Center
+            };
             Canvas.SetLeft(block, x);
             Canvas.SetTop(block, y);
             RouteCanvas.Children.Add(block);
             return block;
+        }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (e.Cancel) return;
+            closing = true;
+            StopRendering();
+            if (api != null) api.Dispose();
         }
 
         protected override void OnClosed(EventArgs e)

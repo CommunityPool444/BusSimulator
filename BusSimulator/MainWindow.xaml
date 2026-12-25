@@ -17,9 +17,7 @@
             <TextBox x:Name="PassengersBox" Text="1" Width="48" Margin="6,0,0,0" VerticalContentAlignment="Center"/>
         </WrapPanel>
         <WrapPanel Grid.Row="1" Margin="0,0,0,8">
-            <Button x:Name="StartButton" Content="Запустить" Width="100" Height="28" Click="Start_Click" Margin="0,0,6,0"/>
-            <Button x:Name="PauseButton" Content="Пауза" Width="100" Height="28" Click="Pause_Click" Margin="0,0,6,0"/>
-            <Button Content="Сброс" Width="100" Height="28" Click="Reset_Click" Margin="0,0,18,0"/>
+            <Button Content="Окно управления" Width="145" Height="28" Click="OpenControl_Click" Margin="0,0,18,0"/>
             <Button x:Name="AddButton" Content="Добавить автобус" Width="145" Height="28" Click="AddBus_Click" Margin="0,0,6,0"/>
             <ComboBox x:Name="BusBox" Width="140" Height="28" DisplayMemberPath="DisplayName" SelectionChanged="BusBox_SelectionChanged" Margin="0,0,6,0"/>
             <Button x:Name="DelayButton" Content="Задержать на 3 мин." Width="150" Height="28" Click="Delay_Click"/>
