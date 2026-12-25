@@ -7,7 +7,7 @@ namespace BusSimulator.Models
         public string Name { get; private set; } // название остановки
         public List<Passenger> Waiting { get; private set; } // список пассажиров, ожидающих автобус на остановке
 
-        public BusStop(string name) // конструктор остановки
+        public BusStop(string name)
         {
             Name = name; // сохраняем название остановки
             Waiting = new List<Passenger>(); // создаем пустой список ожидающих пассажиров

@@ -1,6 +1,6 @@
 ﻿namespace BusSimulator.Observers
 {
-    public enum BusEventType // перечисление возможных типов событий автобуса
+    public enum BusEventType // возможные типы событий автобуса
     {
         Added, Arrived, Boarded, Delivered, Departed, Delayed, Resumed // добавление, прибытие, посадка, высадка, отправление, задержка, окончание задержки
     }

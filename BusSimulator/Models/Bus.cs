@@ -4,7 +4,6 @@ using BusSimulator.Observers;
 
 namespace BusSimulator.Models
 {
-    // Автобус — субъект паттерна Observer.
     public class Bus // класс автобуса, который уведомляет наблюдателей
     {
         public const int Capacity = 20; // максимальная вместимость автобуса
@@ -18,11 +17,11 @@ namespace BusSimulator.Models
         public int StopIndex { get; private set; } // индекс текущей или последней пройденной остановки
         public int Direction { get; private set; } // направление движения (1 - вправо, -1 - влево)
         public int DelayMinutes { get; private set; } // кол-во минут до окончания задержки
-        public bool IsMoving { get; private set; } // находится ли автобус на перегоне (даже при задержке)
-        public int PassengerCount { get { return passengers.Count; } } // текущее кол-во пассажиров в салоне
-        public double Position // позиция автобуса без учета промежуточной анимации
+        public bool IsMoving { get; private set; } // движется ли автобус на перегоне (даже при задержке)
+        public int PassengerCount { get { return passengers.Count; } } // текущее кол-во пассажиров в автобусе
+        public double Position // позиция автобуса 
         {
-            get { return GetPosition(0); } // получаем координату на границе условной минуты
+            get { return GetPosition(0); } // получаем координату
         }
         // Положение в долях расстояния между остановками.
         // fraction — прошедшая часть текущей условной минуты (от 0 до 1).
@@ -36,18 +35,13 @@ namespace BusSimulator.Models
 
         public Bus(int id) // конструктор автобуса
         {
-            Id = id; // присваиваем номер автобуса
-            Direction = 1; // начальное направление - к депо
+            Id = id; 
+            Direction = 1; // начальное направление к депо
         }
 
         public void Attach(IBusObserver observer) // подписка наблюдателя на события автобуса
         {
             if (!observers.Contains(observer)) observers.Add(observer); // добавляем наблюдателя, если он еще не подписан
-        }
-
-        public void Detach(IBusObserver observer) // отписка наблюдателя
-        {
-            observers.Remove(observer); // удаляем наблюдателя из списка подписчиков
         }
 
         private void Notify(BusEventType type, int minute, string message,
